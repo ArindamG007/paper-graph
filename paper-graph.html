@@ -218,7 +218,7 @@
     <input id="title-input" value="Untitled Graph" spellcheck="false">
     <div class="sep"></div>
     <button id="btnAddNode" class="primary">+ Node</button>
-    <button id="btnAutoLayout">Tidy Up</button>
+    <button id="btnAutoLayout" title="Auto-arrange connected nodes (force layout)">Tidy Up</button>
     <button id="btnFit" title="Fit graph to view (F)">⤢ Fit</button>
     <div class="sep"></div>
     <input id="searchBox" placeholder="Search nodes…">
@@ -973,16 +973,126 @@
   });
 
   document.getElementById('btnAutoLayout').addEventListener('click', ()=>{
-    const cols = Math.ceil(Math.sqrt(nodes.length||1));
-    const gapX = 260, gapY = 150;
-    nodes.forEach((n,i)=>{
-      n.x = (i % cols) * gapX;
-      n.y = Math.floor(i/cols) * gapY;
-      positionNodeEl(n);
+    if(!nodes.length) return;
+
+    // measure nodes
+    const sizes = new Map();
+    const byId = new Map();
+    let maxW = 170, maxH = 60;
+    nodes.forEach(n=>{
+      const el = nodeEls.get(n.id);
+      const w = el ? el.offsetWidth : 170, h = el ? el.offsetHeight : 60;
+      sizes.set(n.id, {w, h});
+      byId.set(n.id, n);
+      maxW = Math.max(maxW, w); maxH = Math.max(maxH, h);
     });
-    drawEdges();
-    scheduleAutosave();
-    commit();
+
+    const startPos = new Map(nodes.map(n=>[n.id, {x:n.x, y:n.y}]));
+
+    // ---- force-directed pass (Fruchterman-Reingold style), seeded from current layout ----
+    const K = maxW + 110;      // ideal center-to-center distance
+    const REST = maxW + 30;    // edge rest length
+    const ITER = nodes.length > 40 ? 150 : 260;
+    const adj = new Map(nodes.map(n=>[n.id, []]));
+    edges.forEach(e=>{
+      if(adj.has(e.from) && adj.has(e.to)){
+        adj.get(e.from).push(e.to);
+        adj.get(e.to).push(e.from);
+      }
+    });
+    const disp = new Map(nodes.map(n=>[n.id, {x:0, y:0}]));
+
+    for(let iter=0; iter<ITER; iter++){
+      nodes.forEach(n=>disp.set(n.id, {x:0, y:0}));
+
+      // repulsion between all pairs
+      for(let i=0;i<nodes.length;i++){
+        for(let j=i+1;j<nodes.length;j++){
+          const a=nodes[i], b=nodes[j];
+          let dx=a.x-b.x, dy=a.y-b.y;
+          const dist=Math.sqrt(dx*dx+dy*dy)||1;
+          const f=(K*K)/(dist*dist);
+          dx/=dist; dy/=dist;
+          disp.get(a.id).x += dx*f; disp.get(a.id).y += dy*f;
+          disp.get(b.id).x -= dx*f; disp.get(b.id).y -= dy*f;
+        }
+      }
+
+      // springs along edges
+      edges.forEach(e=>{
+        const a=byId.get(e.from), b=byId.get(e.to);
+        if(!a||!b) return;
+        let dx=a.x-b.x, dy=a.y-b.y;
+        const dist=Math.sqrt(dx*dx+dy*dy)||1;
+        const f=(dist-REST)*0.06;
+        dx/=dist; dy/=dist;
+        disp.get(a.id).x -= dx*f; disp.get(a.id).y -= dy*f;
+        disp.get(b.id).x += dx*f; disp.get(b.id).y += dy*f;
+      });
+
+      // gentle gravity toward centroid (keeps disconnected clusters nearby)
+      let cx=0, cy=0;
+      nodes.forEach(n=>{ cx+=n.x; cy+=n.y; });
+      cx/=nodes.length; cy/=nodes.length;
+      nodes.forEach(n=>{
+        const d=disp.get(n.id);
+        d.x += (cx-n.x)*0.02;
+        d.y += (cy-n.y)*0.02;
+      });
+
+      // apply with cooling temperature
+      const temp = 4 + 86*(1 - iter/ITER);
+      nodes.forEach(n=>{
+        const d=disp.get(n.id);
+        const len=Math.sqrt(d.x*d.x+d.y*d.y)||1;
+        const lim=Math.min(len, temp);
+        n.x += d.x/len*lim;
+        n.y += d.y/len*lim;
+      });
+    }
+
+    // ---- resolve remaining card overlaps ----
+    for(let round=0; round<80; round++){
+      let moved=false;
+      for(let i=0;i<nodes.length;i++){
+        for(let j=i+1;j<nodes.length;j++){
+          const a=nodes[i], b=nodes[j];
+          const sa=sizes.get(a.id), sb=sizes.get(b.id);
+          const ox=(sa.w+sb.w)/2 + 18 - Math.abs(a.x-b.x);
+          const oy=(sa.h+sb.h)/2 + 14 - Math.abs(a.y-b.y);
+          if(ox>0 && oy>0){
+            moved=true;
+            if(ox/(sa.w+sb.w) < oy/(sa.h+sb.h)){
+              const shift=(ox/2+2)*(a.x<=b.x?1:-1);
+              a.x+=shift; b.x-=shift;
+            } else {
+              const shift=(oy/2+2)*(a.y<=b.y?1:-1);
+              a.y+=shift; b.y-=shift;
+            }
+          }
+        }
+      }
+      if(!moved) break;
+    }
+
+    // ---- animate from current to final positions ----
+    const targets = new Map(nodes.map(n=>[n.id, {x:n.x, y:n.y}]));
+    const t0 = performance.now(), dur = 450;
+    function step(t){
+      const p = Math.min(1, (t-t0)/dur);
+      const e = 1-Math.pow(1-p, 3);
+      nodes.forEach(n=>{
+        const s=startPos.get(n.id), d=targets.get(n.id);
+        if(!s||!d) return;
+        n.x = s.x + (d.x-s.x)*e;
+        n.y = s.y + (d.y-s.y)*e;
+        positionNodeEl(n);
+      });
+      drawEdges();
+      if(p < 1){ requestAnimationFrame(step); }
+      else { scheduleAutosave(); commit(); }
+    }
+    requestAnimationFrame(step);
   });
 
   document.getElementById('searchBox').addEventListener('input', (e)=>{

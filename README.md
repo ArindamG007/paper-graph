@@ -10,7 +10,9 @@ No install, no server, no build step — just open `paper-graph.html` in a brows
 
 ### Canvas
 - **Infinite pan & zoom** — drag the canvas to pan, scroll to zoom (15%–300%)
-- **Free-form node placement** or one-click **Tidy Up** auto-grid layout
+- **Tidy Up** — force-directed auto-layout that clusters connected papers and
+  resolves card overlaps, animated smoothly (seeded from current positions, so
+  it refines your layout rather than scrambling it)
 - **Edges** drawn between nodes; click an edge to select/delete it
 
 ### Nodes
