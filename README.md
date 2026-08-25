@@ -32,7 +32,10 @@ Each node has:
 - **Move groups:** drag any selected node to move all of them together
 - **Delete:** Delete/Backspace removes selected nodes/edges
 - **Select all:** Ctrl/Cmd+A
+- **Undo / Redo:** Ctrl/Cmd+Z · Ctrl/Cmd+Shift+Z (or Ctrl/Cmd+Y) — up to 60 steps
+- **Fit view:** press `F` or click ⤢ Fit to smoothly zoom so the whole graph is visible
 - **Search box:** highlights matching nodes, dims the rest
+- **Help:** press `?` for the keyboard-shortcuts dialog
 
 ### Persistence
 - **Autosave** to browser `localStorage` after every change
@@ -40,6 +43,7 @@ Each node has:
 
 ### Appearance
 - **Dark/light mode toggle** (☀️/🌙 button), preference remembered across sessions
+- Polished visuals: edge hover highlighting, halo'd edge labels, smooth theme transitions, custom favicon
 
 ## Usage
 
@@ -55,7 +59,8 @@ Each node has:
   copies the path to your clipboard as a fallback. In Firefox you can relax this
   via `about:config` → `security.fileuri.strict_origin_policy`.
 - Autosave is per-browser/per-machine — use Save/Load JSON to move graphs around.
-- No undo history yet; deletions are permanent until the next manual JSON export.
+- Deletions can be undone (Ctrl+Z), but closing the tab without a JSON export
+  loses history beyond what autosave captured.
 
 ## File format
 

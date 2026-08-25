@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Paper Graph — an infinite canvas for organizing research papers, files, and ideas. Single file, no install, autosaves in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕸️</text></svg>">
 <title>Paper Graph — Infinite Canvas</title>
 <style>
   :root{
@@ -75,10 +78,15 @@
   svg#edgeLayer{position:absolute;top:0;left:0;overflow:visible;pointer-events:none;}
   svg#edgeLayer path.edge{
     fill:none;stroke:var(--edge);stroke-width:2;pointer-events:stroke;cursor:pointer;
+    transition:stroke .15s, stroke-width .15s;
   }
+  svg#edgeLayer path.edge:hover{stroke:var(--text);stroke-width:2.5;}
   svg#edgeLayer path.edge.selected{stroke:var(--edge-select);stroke-width:3;}
   svg#edgeLayer path.edge-drag{stroke:var(--accent);stroke-dasharray:6 4;stroke-width:2;fill:none;}
-  svg#edgeLayer text.edge-label{fill:var(--text-dim);font-size:11px;pointer-events:none;}
+  svg#edgeLayer text.edge-label{
+    fill:var(--text-dim);font-size:11px;pointer-events:none;
+    paint-order:stroke;stroke:var(--bg);stroke-width:3px;
+  }
 
   #marquee{
     position:absolute;border:1.5px dashed var(--accent);
@@ -91,8 +99,10 @@
     border-left-width:4px;
     border-radius:10px;padding:9px 12px 10px;box-shadow:0 3px 10px rgba(0,0,0,.3);
     cursor:default;user-select:none;touch-action:none;
+    transition:border-color .15s, box-shadow .15s, opacity .2s, background-color .25s;
   }
-  .node.selected{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 2px rgba(91,140,255,.35);}
+  .node:hover{box-shadow:0 6px 18px rgba(0,0,0,.35);}
+  .node.selected{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 2px rgba(91,140,255,.35), 0 6px 18px rgba(0,0,0,.3);}
   .node.read{opacity:.72;}
   .node.read:hover{opacity:1;}
 
@@ -176,6 +186,30 @@
     padding:7px 10px;border-radius:7px;font-size:13px;outline:none;width:140px;
   }
   #searchBox:focus{border-color:var(--accent);}
+
+  /* Help modal */
+  #helpModal{
+    position:absolute;inset:0;z-index:100;display:none;
+    align-items:center;justify-content:center;background:rgba(0,0,0,.45);
+  }
+  #helpModal.open{display:flex;}
+  #helpModal .card{
+    background:var(--panel);border:1px solid var(--panel-border);color:var(--text);
+    border-radius:14px;padding:22px 26px;width:min(480px, 92vw);
+    box-shadow:0 12px 48px rgba(0,0,0,.4);
+  }
+  #helpModal h2{margin:0 0 14px;font-size:16px;}
+  #helpModal .rows{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.5;color:var(--text);}
+  #helpModal kbd{
+    display:inline-block;padding:1px 6px;border-radius:5px;
+    border:1px solid var(--panel-border);background:var(--btn-bg);
+    font-family:inherit;font-size:11.5px;
+  }
+  #btnHelpClose{
+    margin-top:16px;background:var(--accent);color:#fff;border:none;
+    padding:7px 16px;border-radius:7px;font-size:13px;cursor:pointer;float:right;
+  }
+  #btnHelpClose:hover{background:#4a7bef;}
 </style>
 </head>
 <body>
@@ -185,6 +219,7 @@
     <div class="sep"></div>
     <button id="btnAddNode" class="primary">+ Node</button>
     <button id="btnAutoLayout">Tidy Up</button>
+    <button id="btnFit" title="Fit graph to view (F)">⤢ Fit</button>
     <div class="sep"></div>
     <input id="searchBox" placeholder="Search nodes…">
     <div class="sep"></div>
@@ -194,6 +229,7 @@
     <button id="btnDeleteSelected" class="danger" disabled>Delete Selected</button>
     <button id="btnClear">Clear All</button>
     <button id="btnTheme" title="Toggle dark/light mode">☀️</button>
+    <button id="btnHelp" title="Keyboard shortcuts (?)">?</button>
   </div>
 
   <div id="canvasWrap">
@@ -203,11 +239,31 @@
     <div id="marquee"></div>
   </div>
 
+  <div id="helpModal">
+    <div class="card">
+      <h2>Keyboard & Mouse Shortcuts</h2>
+      <div class="rows">
+        <div><span><b>Pan</b> canvas · <b>Zoom</b> scroll</span></div>
+        <div><span><b>New node:</b> double-click empty canvas or <kbd>+ Node</kbd></span></div>
+        <div><span><b>Edit:</b> click a label/path/note to type, Enter to commit</span></div>
+        <div><span><b>Connect:</b> drag from a node's right dot onto another node</span></div>
+        <div><span><b>Multi-select:</b> Shift+click nodes · Shift+drag empty canvas</span></div>
+        <div><span><b>Select all:</b> <kbd>Ctrl/Cmd</kbd>+<kbd>A</kbd></span></div>
+        <div><span><b>Delete selection:</b> <kbd>Delete</kbd> / <kbd>Backspace</kbd></span></div>
+        <div><span><b>Undo / Redo:</b> <kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd> / <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl/Cmd</kbd>+<kbd>Y</kbd></span></div>
+        <div><span><b>Fit view:</b> <kbd>F</kbd> or the ⤢ Fit button</span></div>
+        <div><span><b>Close this dialog:</b> <kbd>Esc</kbd>, click outside, or <kbd>?</kbd></span></div>
+      </div>
+      <button id="btnHelpClose">Got it</button>
+    </div>
+  </div>
+
   <div id="hint">
     <b>Pan:</b> drag canvas &nbsp; <b>Zoom:</b> scroll &nbsp;
     <b>Connect:</b> drag from a node's right dot &nbsp;
     <b>Multi-select:</b> shift+click nodes, or shift+drag empty canvas &nbsp;
-    <b>Delete:</b> Delete/Backspace key
+    <b>Delete:</b> Delete/Backspace key &nbsp; <b>Undo:</b> Ctrl+Z &nbsp;
+    <b>Fit:</b> F &nbsp; <b>Help:</b> ?
   </div>
   <div id="statusBar">
     <span id="autosaveIndicator">Autosaved</span>
@@ -266,6 +322,52 @@
   function applyTransform(){
     world.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
     zoomIndicator.textContent = Math.round(scale*100) + '%';
+  }
+
+  // ---------- Undo / Redo ----------
+  let historyStack = [], historyIndex = -1;
+
+  function snapshotState(){
+    return JSON.stringify({nodes, edges, nextId});
+  }
+
+  function commit(){
+    const s = snapshotState();
+    if(historyStack[historyIndex] === s) return;
+    historyStack = historyStack.slice(0, historyIndex+1);
+    historyStack.push(s);
+    if(historyStack.length > 60) historyStack.shift();
+    historyIndex = historyStack.length - 1;
+  }
+
+  function resetHistory(){
+    historyStack = [snapshotState()];
+    historyIndex = 0;
+  }
+
+  function restoreState(s){
+    const d = JSON.parse(s);
+    nodes = d.nodes;
+    edges = d.edges;
+    nextId = d.nextId || 1;
+    selectedNodeIds = new Set();
+    selectedEdgeId = null;
+    rebuildAllNodeEls();
+    drawEdges();
+    updateSelectionClasses();
+    scheduleAutosave();
+  }
+
+  function undo(){
+    if(historyIndex <= 0) return;
+    historyIndex--;
+    restoreState(historyStack[historyIndex]);
+  }
+
+  function redo(){
+    if(historyIndex >= historyStack.length-1) return;
+    historyIndex++;
+    restoreState(historyStack[historyIndex]);
   }
 
   function detectType(value){
@@ -411,6 +513,7 @@
       readBtn.title = node.read ? 'Mark unread' : 'Mark read';
       el.classList.toggle('read', node.read);
       scheduleAutosave();
+      commit();
     });
     head.appendChild(readBtn);
 
@@ -464,6 +567,7 @@
     label.addEventListener('blur', ()=>{
       node.label = label.textContent.trim() || 'Untitled';
       scheduleAutosave();
+      commit();
     });
     label.addEventListener('keydown', e=>{
       if(e.key === 'Enter'){ e.preventDefault(); label.blur(); }
@@ -505,6 +609,7 @@
       node.pathValue = path.textContent.trim();
       renderPath();
       scheduleAutosave();
+      commit();
     });
     path.addEventListener('keydown', e=>{
       if(e.key === 'Enter'){ e.preventDefault(); path.blur(); }
@@ -523,6 +628,7 @@
     note.addEventListener('blur', ()=>{
       node.note = note.textContent.trim();
       scheduleAutosave();
+      commit();
     });
     el.appendChild(note);
 
@@ -572,6 +678,7 @@
     updateSelectionClasses();
     drawEdges();
     scheduleAutosave();
+    commit();
   }
 
   function addNode(x,y,label,pathValue,extra){
@@ -584,6 +691,7 @@
     const el = createNodeEl(node);
     nodeEls.set(node.id, el);
     scheduleAutosave();
+    commit();
     return node;
   }
 
@@ -665,6 +773,7 @@
     if(edges.some(e=> (e.from===fromId&&e.to===toId) || (e.from===toId&&e.to===fromId))) return;
     edges.push({ id: uid('e'), from: fromId, to: toId, label: '' });
     scheduleAutosave();
+    commit();
   }
 
   // ---------- Canvas interactions ----------
@@ -765,7 +874,7 @@
     if(editableDragCandidate && !editableDragCandidate.moved){
       placeCaretAt(editableDragCandidate.el, e.clientX, e.clientY);
     }
-    if(dragGroup) scheduleAutosave();
+    if(dragGroup){ scheduleAutosave(); commit(); }
     editableDragCandidate = null;
     dragGroup = null;
     isPanning = false;
@@ -804,7 +913,16 @@
   });
 
   window.addEventListener('keydown', (e)=>{
-    if(document.activeElement && (document.activeElement.isContentEditable || document.activeElement.tagName==='INPUT')) return;
+    if(document.activeElement && (document.activeElement.isContentEditable || document.activeElement.tagName==='INPUT')){
+      return;
+    }
+    if(e.key==='Escape'){ helpModal.classList.remove('open'); return; }
+    if((e.ctrlKey||e.metaKey) && !e.shiftKey && (e.key==='z'||e.key==='Z')){ e.preventDefault(); undo(); return; }
+    if((e.ctrlKey||e.metaKey) && ((e.key==='y'||e.key==='Y') || (e.shiftKey && (e.key==='z'||e.key==='Z')))){
+      e.preventDefault(); redo(); return;
+    }
+    if(e.key==='f' || e.key==='F'){ fitView(); return; }
+    if(e.key==='?'){ helpModal.classList.toggle('open'); return; }
     if((e.key==='Delete' || e.key==='Backspace')){
       if(selectedEdgeId){
         edges = edges.filter(ed=>ed.id!==selectedEdgeId);
@@ -812,6 +930,7 @@
         updateSelectionClasses();
         drawEdges();
         scheduleAutosave();
+        commit();
       } else if(selectedNodeIds.size){
         deleteNodes([...selectedNodeIds]);
       }
@@ -838,6 +957,7 @@
       updateSelectionClasses();
       drawEdges();
       scheduleAutosave();
+      commit();
     } else if(selectedNodeIds.size){
       deleteNodes([...selectedNodeIds]);
     }
@@ -849,6 +969,7 @@
     rebuildAllNodeEls();
     drawEdges();
     scheduleAutosave();
+    commit();
   });
 
   document.getElementById('btnAutoLayout').addEventListener('click', ()=>{
@@ -861,6 +982,7 @@
     });
     drawEdges();
     scheduleAutosave();
+    commit();
   });
 
   document.getElementById('searchBox').addEventListener('input', (e)=>{
@@ -938,6 +1060,43 @@
     drawEdges();
   }
 
+  // ---------- Fit to view ----------
+  function fitView(){
+    if(!nodes.length){
+      scale = 1; tx = 0; ty = 0;
+      applyTransform(); drawEdges();
+      return;
+    }
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+    nodes.forEach(n=>{
+      const el = nodeEls.get(n.id);
+      const w = el ? el.offsetWidth : 170, h = el ? el.offsetHeight : 60;
+      minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x+w); maxY = Math.max(maxY, n.y+h);
+    });
+    const rect = canvasWrap.getBoundingClientRect();
+    const pad = 60;
+    const s = Math.min(MAX_SCALE,
+      Math.max(MIN_SCALE, Math.min((rect.width-pad*2)/(maxX-minX), (rect.height-pad*2)/(maxY-minY))));
+    const targetScale = s;
+    const targetTx = rect.width/2 - (minX+maxX)/2*s;
+    const targetTy = rect.height/2 - (minY+maxY)/2*s;
+
+    const startScale = scale, startTx = tx, startTy = ty;
+    const t0 = performance.now(), dur = 280;
+    function step(t){
+      const p = Math.min(1, (t-t0)/dur);
+      const ease = 1 - Math.pow(1-p, 3);
+      scale = startScale + (targetScale-startScale)*ease;
+      tx = startTx + (targetTx-startTx)*ease;
+      ty = startTy + (targetTy-startTy)*ease;
+      applyTransform();
+      drawEdges();
+      if(p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   // ---------- Autosave (localStorage) ----------
   const AUTOSAVE_KEY = 'paperGraphAutosave_v1';
   let autosaveTimer = null;
@@ -1010,10 +1169,19 @@
   try{ applyTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'); }
   catch(err){ applyTheme('dark'); }
 
+  // ---------- Fit & Help ----------
+  const helpModal = document.getElementById('helpModal');
+  document.getElementById('btnFit').addEventListener('click', fitView);
+  document.getElementById('btnHelp').addEventListener('click', ()=> helpModal.classList.toggle('open'));
+  document.getElementById('btnHelpClose').addEventListener('click', ()=> helpModal.classList.remove('open'));
+  helpModal.addEventListener('click', (e)=>{ if(e.target === helpModal) helpModal.classList.remove('open'); });
+
+  // ---------- Startup ----------
   applyTransform();
   if(!loadAutosave()){
     seedExample();
   }
+  resetHistory();
   drawEdges();
   updateSelectionClasses();
 
