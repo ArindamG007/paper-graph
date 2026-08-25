@@ -1138,8 +1138,18 @@
     reader.onload = (ev)=>{
       try{
         const data = JSON.parse(ev.target.result);
-        loadGraph(data);
-        scheduleAutosave();
+        const fmt = typeof data.format === 'string' ? data.format : '';
+        if(fmt.startsWith('paper-graph')){
+          loadGraph(data);
+          scheduleAutosave();
+        } else if(Array.isArray(data.nodes)){
+          if(confirm('This file has no Paper Graph format identifier, but looks like a graph.\n\nLoad it anyway?')){
+            loadGraph(data);
+            scheduleAutosave();
+          }
+        } else {
+          alert('This file is not a Paper Graph export (missing or unknown "format" field).');
+        }
       }catch(err){
         alert('Could not parse JSON file: ' + err.message);
       }

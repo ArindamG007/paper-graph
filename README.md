@@ -1,8 +1,12 @@
-# Paper Graph — Infinite Canvas
+# Paper Graph
 
-A single-file, dependency-free research paper organizer. An infinite canvas where
-you create nodes for papers, files, and ideas; connect them with labeled edges;
-and keep everything autosaved in your browser.
+> **An infinite canvas for mapping research papers, files, and ideas.**
+> Single file · No install · Autosaves in your browser
+
+**Paper Graph** is a single-file, dependency-free research paper organizer.
+It gives you an infinite canvas where you create nodes for papers, files, and
+ideas; connect them with labeled edges; and keep everything autosaved in your
+browser.
 
 No install, no server, no build step — just open `paper-graph.html` in a browser.
 
@@ -66,6 +70,15 @@ Each node has:
 
 ## File format
 
-Graphs are saved as JSON (`format: "paper-graph-v2"`) containing the title,
-nodes (id, position, label, path, note, color, read state) and edges
-(id, from, to, label).
+Every Paper Graph export is a JSON file identified by its `format` field:
+
+```json
+{ "format": "paper-graph-v2", "title": "...", "nodes": [...], "edges": [...] }
+```
+
+It contains the title, nodes (id, position, label, path, note, color, read
+state) and edges (id, from, to, label).
+
+The **Load JSON** dialog uses this field to verify a file was produced by Paper
+Graph: exports load normally, files without the identifier but with a valid
+`nodes` array trigger a confirmation prompt, and anything else is rejected.
